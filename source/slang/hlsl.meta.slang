@@ -22882,6 +22882,36 @@ extension __SubpassImpl<T, 1>
     T SubpassLoad(int sample);
 }
 
+// Subpass inputs are image descriptors, so they participate in general
+// resource-handle conversion like other image resource families: an input
+// attachment sourced from `ResourceDescriptorHeap[i]` recovers its concrete
+// type from the untyped heap handle (e.g. SPIR-V `spvDescriptorHeapEXT`), and
+// a `DescriptorHandle<SubpassInput<T>>` can be dereferenced back into the
+// resource. Input attachments are read-only.
+__generic<T, let isMS:int>
+extension __SubpassImpl<T, isMS> : __IDynamicResourceCastable<__DynamicResourceKind.General>
+{
+    typealias Handle = DescriptorHandle<This>;
+
+    static const DescriptorKind kind = DescriptorKind.Texture;
+    static const DescriptorAccess descriptorAccess = DescriptorAccess.Read;
+
+    __implicit_conversion($(kConversionCost_ImplicitDereference))
+    [ForceInline]
+    __init(DescriptorHandle<This> bindless)
+    {
+        return getDescriptorFromHandle(bindless);
+    }
+
+    // Convert a `ResourceDescriptorHeap[i]` handle to this subpass-input type.
+    __implicit_conversion($(kConversionCost_ImplicitDereference))
+    [ForceInline]
+    __init(UntypedResourceHandle h)
+    {
+        return getDescriptorFromHandle(DescriptorHandle<This>(uint2(__getUntypedResourceHandleIndex(h), 0)));
+    }
+}
+
 ///
 /// Shader Execution Reordering (SER)
 ///
